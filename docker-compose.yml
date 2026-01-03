@@ -1,0 +1,52 @@
+services:
+  db:
+    image: postgres:16
+    container_name: billing_db
+    environment:
+      POSTGRES_DB: billing
+      POSTGRES_USER: billing
+      POSTGRES_PASSWORD: billingpass
+    ports:
+      - "5432:5432"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U billing -d billing"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+    container_name: billing_api
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: billing
+      DB_USER: billing
+      DB_PASSWORD: billingpass
+      CORS_ORIGIN: "http://localhost:5173"
+      PORT: "8080"
+    ports:
+      - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+    container_name: billing_web
+    environment:
+      VITE_API_BASE: "http://localhost:8080"
+    ports:
+      - "5173:5173"
+    depends_on:
+      - api
+
+volumes:
+  db_data:
